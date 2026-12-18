@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duel — Four Suits, One Crown</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --gold:#f2c14e;--gold2:#ffe9a8;--ink:#1b1030;--parchment:#fff6df;
+    --ember:#e8442e;--tide:#1f7fd1;--thorn:#1e9e57;--star:#b8860b;
+  }
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif;color:var(--parchment);
+    background:
+      radial-gradient(1100px 520px at 50% -8%,#5b2a86 0%,transparent 60%),
+      radial-gradient(900px 600px at 88% 110%,#123a5e 0%,transparent 55%),
+      radial-gradient(800px 500px at 6% 108%,#4a1030 0%,transparent 55%),
+      linear-gradient(160deg,#160b2e,#0d0620 60%,#090414);
+    overflow:hidden;user-select:none;
+  }
+  #app{width:1280px;height:800px;margin:0 auto;position:relative;padding:10px 18px 8px}
+  /* ---------- HUD ---------- */
+  #hud{display:flex;align-items:stretch;gap:12px;height:64px}
+  .plate{flex:1;background:linear-gradient(180deg,rgba(43,22,80,.92),rgba(24,12,50,.92));
+    border:2px solid rgba(242,193,78,.55);border-radius:14px;padding:6px 14px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,233,168,.35)}
+  .plate .who{font-size:15px;letter-spacing:2.5px;font-weight:bold;color:var(--gold2);
+    display:flex;justify-content:space-between;align-items:baseline}
+  .plate .who .life{font-size:22px;color:#fff;letter-spacing:0}
+  .plate .who .life b{color:#ff7a6b;font-size:26px}
+  .bar{height:13px;border-radius:7px;background:#2a1440;border:1px solid rgba(255,255,255,.25);overflow:hidden;margin-top:4px}
+  .bar>i{display:block;height:100%;border-radius:7px;transition:width .7s cubic-bezier(.2,.9,.3,1);
+    background:linear-gradient(90deg,#ff5a3c,#ffb03a)}
+  .plate.foe .bar>i{background:linear-gradient(90deg,#8a4dff,#ff4dd2)}
+  #midhud{width:300px;text-align:center;background:linear-gradient(180deg,rgba(43,22,80,.92),rgba(24,12,50,.92));
+    border:2px solid rgba(242,193,78,.55);border-radius:14px;padding:4px 8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  #midhud .title{font-size:19px;font-weight:bold;letter-spacing:3px;color:var(--gold)}
+  #midhud .sub{font-size:14.5px;color:#e8dcff;margin-top:2px}
+  #midhud .sub b{color:#fff}
+  /* ---------- Table ---------- */
+  #table{position:relative;margin-top:8px;height:706px;border-radius:46px;
+    background:
+      radial-gradient(ellipse 78% 66% at 50% 46%,#1d7a52 0%,#145c3c 52%,#0c3d27 78%,#072a1a 100%);
+    border:10px solid #4a2c14;
+    box-shadow:inset 0 0 0 3px rgba(242,193,78,.65),inset 0 0 90px rgba(0,0,0,.65),0 18px 44px rgba(0,0,0,.6)}
+  #table:before{content:"";position:absolute;inset:14px;border-radius:36px;
+    border:2px dashed rgba(255,233,168,.28);pointer-events:none}
+  .rowlabel{position:absolute;left:26px;font-size:13px;letter-spacing:3px;color:rgba(255,246,223,.85);font-weight:bold}
+  #foelabel{top:12px}#youlabel{bottom:12px}
+  .hand{display:flex;gap:14px;justify-content:center;position:absolute;left:0;right:0}
+  #foehand{top:30px}
+  #yourhand{bottom:30px}
+  /* ---------- Cards ---------- */
+  .card{position:relative;width:148px;height:206px;border-radius:14px;flex:0 0 auto;
+    background:linear-gradient(165deg,#fffdf4,#f7ead0 70%,#efdcb4);
+    color:var(--ink);border:2px solid #c9a44a;
+    box-shadow:0 10px 22px rgba(0,0,0,.55),inset 0 0 0 4px #fffdf4,inset 0 0 0 6px rgba(201,164,74,.5);
+    padding:8px 10px;transition:transform .18s ease,box-shadow .18s ease}
+  .card.small{width:118px;height:164px;padding:6px 8px}
+  .card .cost{position:absolute;top:-11px;left:-11px;width:36px;height:36px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#bfe9ff,#1f7fd1 65%,#0d4a80);color:#fff;
+    font-size:20px;font-weight:bold;display:flex;align-items:center;justify-content:center;
+    border:2px solid #dff3ff;box-shadow:0 4px 10px rgba(0,0,0,.5);z-index:3}
+  .card .corner{margin-left:26px;font-size:25px;font-weight:bold;line-height:1.02}
+  .card.small .corner{font-size:20px;margin-left:22px}
+  .card .corner .suit{font-size:21px}
+  .card .glyph{font-size:62px;text-align:center;line-height:1.12;text-shadow:0 3px 0 rgba(0,0,0,.12)}
+  .card.small .glyph{font-size:40px;line-height:1.05}
+  .card .name{text-align:center;font-size:15.5px;font-weight:bold;letter-spacing:.4px;line-height:1.12;min-height:35px}
+  .card.small .name{font-size:13px;min-height:29px}
+  .card .rule{text-align:center;font-size:12.5px;font-style:italic;color:#5c4a2a;line-height:1.15}
+  .card .pow{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:14px;font-weight:bold;letter-spacing:1px}
+  .card .pow b{font-size:19px}
+  .card.ember{color:#a81f10}.card.tide{color:#0d4a80}.card.thorn{color:#0d5c30}.card.star{color:#7a5200}
+  .card.ember{background:linear-gradient(165deg,#fff8f2,#ffe3d3 70%,#ffc9ae)}
+  .card.tide{background:linear-gradient(165deg,#f2faff,#d6ecff 70%,#aed8fb)}
+  .card.thorn{background:linear-gradient(165deg,#f4fff6,#d9f5df 70%,#b3e6c0)}
+  .card.star{background:linear-gradient(165deg,#fffdf0,#ffefb8 70%,#ffe082)}
+  .card.playable{cursor:pointer}
+  .card.playable:hover{transform:translateY(-14px) rotate(-1deg)}
+  .card.selected{transform:translateY(-22px) scale(1.05);
+    box-shadow:0 0 0 4px var(--gold),0 22px 34px rgba(0,0,0,.6)}
+  .card.unaffordable{filter:grayscale(.75) brightness(.72)}
+  .card .key{position:absolute;top:-11px;right:-9px;background:#241243;color:var(--gold2);
+    border:2px solid var(--gold);border-radius:8px;font-size:14px;font-weight:bold;padding:1px 7px;z-index:3}
+  /* ---------- Arena ---------- */
+  #arena{position:absolute;top:192px;left:0;right:0;height:192px;display:flex;
+    align-items:center;justify-content:center;gap:34px}
+  .slot{width:138px;height:186px;border-radius:14px;border:3px dashed rgba(255,233,168,.45);
+    display:flex;align-items:center;justify-content:center;text-align:center;
+    color:rgba(255,246,223,.75);font-size:15px;letter-spacing:2px;padding:10px}
+  .slot .card{width:134px;height:182px;animation:slam .38s cubic-bezier(.2,1.6,.4,1)}
+  @keyframes slam{from{transform:scale(1.55) rotate(-5deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+  #vs{width:92px;text-align:center}
+  #vs .burst{font-size:44px;font-weight:bold;color:var(--gold);
+    text-shadow:0 0 18px rgba(242,193,78,.8),0 3px 0 #7a5200}
+  #vs .round{font-size:14px;letter-spacing:2px;color:#ffe9a8;margin-top:2px}
+  #banner{position:absolute;top:390px;left:230px;right:230px;text-align:center;font-size:19px;white-space:nowrap;font-weight:bold;
+    letter-spacing:1.5px;color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.8);min-height:30px}
+  #banner .win{color:#8dff9e}#banner .lose{color:#ff9a8a}#banner .adv{color:var(--gold2)}
+  #energy{position:absolute;right:24px;top:474px;width:192px;text-align:center;font-size:16px;color:#dff3ff}
+  #energy .gems{font-size:24px;letter-spacing:3px;color:#54c8ff;text-shadow:0 0 10px rgba(84,200,255,.9)}
+  #deckinfo{position:absolute;left:24px;top:474px;width:192px;text-align:center;font-size:14px;color:rgba(255,246,223,.9);line-height:1.5}
+  #log{position:absolute;left:30px;top:236px;width:218px;font-size:13.5px;line-height:1.45;
+    color:rgba(255,246,223,.92);background:rgba(9,20,14,.45);border:1px solid rgba(255,233,168,.3);
+    border-radius:12px;padding:9px 12px}
+  #log h3{font-size:13px;letter-spacing:2.5px;color:var(--gold2);margin-bottom:4px}
+  #controls{position:absolute;right:30px;top:236px;width:218px;display:flex;flex-direction:column;gap:9px}
+  button{font-family:inherit;cursor:pointer;border-radius:12px;font-weight:bold;letter-spacing:1px;
+    border:2px solid var(--gold);padding:11px 10px;font-size:16px;
+    background:linear-gradient(180deg,#3a1c6e,#241243);color:var(--gold2);
+    box-shadow:0 6px 14px rgba(0,0,0,.5);transition:transform .12s,filter .12s}
+  button:hover{filter:brightness(1.25);transform:translateY(-1px)}
+  button:disabled{opacity:.42;cursor:default;transform:none}
+  #playbtn{background:linear-gradient(180deg,#ffb03a,#e8442e);color:#fff;font-size:19px;
+    border-color:#ffe9a8;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .hint{font-size:12.5px;color:rgba(255,246,223,.85);line-height:1.5;text-align:center}
+  .dmg{position:absolute;font-size:46px;font-weight:bold;color:#ff5a3c;z-index:9;pointer-events:none;
+    text-shadow:0 0 14px rgba(255,90,60,.9),0 3px 0 #5c0d00;animation:floatup 1.25s ease-out forwards}
+  @keyframes floatup{from{transform:translateY(0) scale(.7);opacity:0}
+    25%{opacity:1;transform:translateY(-16px) scale(1.2)}
+    to{transform:translateY(-74px) scale(1);opacity:0}}
+  .slot .card .glyph{font-size:46px;line-height:1.05}
+  .slot .card .name{font-size:14px;min-height:31px}
+  .slot .card .rule{font-size:11.5px}
+  .shake{animation:shake .45s}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-9px)}
+    40%{transform:translateX(8px)}60%{transform:translateX(-6px)}80%{transform:translateX(4px)}}
+  /* ---------- Overlays ---------- */
+  .overlay{position:absolute;inset:0;z-index:20;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;border-radius:46px;
+    background:radial-gradient(ellipse 70% 62% at 50% 42%,rgba(43,22,80,.88),rgba(9,4,20,.94))}
+  .overlay.hidden{display:none}
+  .overlay .kicker{letter-spacing:6px;font-size:16px;color:var(--gold2)}
+  .overlay h1{font-size:88px;letter-spacing:4px;line-height:1.02;color:#fff;
+    text-shadow:0 0 34px rgba(242,193,78,.75),0 5px 0 #7a5200,0 10px 26px rgba(0,0,0,.7)}
+  .overlay h1 .fire{color:#ff7a3c}.overlay h1 .gold{color:var(--gold)}
+  .overlay .tag{font-size:23px;font-style:italic;color:#e8dcff;margin-top:6px}
+  .fan{display:flex;gap:0;margin:20px 0 4px}
+  .fan .card{margin:0 -16px}
+  .fan .card:nth-child(1){transform:rotate(-13deg) translateY(14px)}
+  .fan .card:nth-child(2){transform:rotate(-6deg)}
+  .fan .card:nth-child(3){transform:rotate(0) translateY(-8px);z-index:2}
+  .fan .card:nth-child(4){transform:rotate(6deg)}
+  .fan .card:nth-child(5){transform:rotate(13deg) translateY(14px)}
+  .diffrow{display:flex;gap:14px;margin-top:18px}
+  .diffrow button{font-size:19px;padding:14px 30px}
+  .diffrow button small{display:block;font-size:13px;font-weight:normal;letter-spacing:0;color:#e8dcff;margin-top:3px}
+  .rules{margin-top:16px;font-size:16.5px;line-height:1.55;color:#f4ead2;max-width:880px}
+  .rules b{color:var(--gold2)}
+  .suitline{font-size:20px;margin-top:8px;letter-spacing:1px}
+  .bigbtn{font-size:24px;padding:16px 52px;margin-top:20px;
+    background:linear-gradient(180deg,#ffb03a,#e8442e);color:#fff;border-color:#ffe9a8}
+  .stats{display:flex;gap:16px;margin-top:18px}
+  .stat{background:rgba(36,18,67,.85);border:2px solid rgba(242,193,78,.6);border-radius:14px;padding:12px 26px}
+  .stat .n{font-size:38px;font-weight:bold;color:#fff}
+  .stat .l{font-size:13px;letter-spacing:2.5px;color:var(--gold2)}
+  #help{position:absolute;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;
+    background:rgba(9,4,20,.82);border-radius:46px}
+  #help.hidden{display:none}
+  #help .box{width:760px;background:linear-gradient(180deg,#2b1650,#180c38);
+    border:3px solid var(--gold);border-radius:20px;padding:30px 40px;font-size:17.5px;line-height:1.6}
+  #help h2{color:var(--gold);letter-spacing:3px;margin-bottom:12px;text-align:center}
+  #help b{color:var(--gold2)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="plate foe">
+      <div class="who"><span>♟ THE GILDED WARDEN</span><span class="life">❤ <b id="foehp">20</b> LIFE</span></div>
+      <div class="bar"><i id="foebar" style="width:100%"></i></div>
+    </div>
+    <div id="midhud">
+      <div class="title">⚔ EMBERFALL DUEL</div>
+      <div class="sub">SCORE <b id="score">0</b> &nbsp;·&nbsp; DUELS WON <b id="won">0</b> &nbsp;·&nbsp; <span id="diff">WARDEN</span></div>
+    </div>
+    <div class="plate">
+      <div class="who"><span>★ YOU, THE CHALLENGER</span><span class="life">❤ <b id="yourhp">20</b> LIFE</span></div>
+      <div class="bar"><i id="yourbar" style="width:100%"></i></div>
+    </div>
+  </div>
+
+  <div id="table">
+    <div class="rowlabel" id="foelabel">WARDEN'S HAND (OPEN)</div>
+    <div class="hand" id="foehand"></div>
+
+    <div id="log"><h3>DUEL CHRONICLE</h3><div id="loglines"></div></div>
+    <div id="controls">
+      <button id="playbtn">⚔ PLAY CARD</button>
+      <button id="kindlebtn">🔥 KINDLE (+3 ◆)</button>
+      <button id="helpbtn">? HOW TO PLAY</button>
+      <div class="hint">Keys <b>1–5</b> select · <b>Enter</b> play<br><b>←→</b> move · <b>P</b> kindle · <b>H</b> help · <b>M</b> mute</div>
+    </div>
+
+    <div id="arena">
+      <div class="slot" id="foeslot">WARDEN<br>ANSWERS<br>HERE</div>
+      <div id="vs"><div class="burst">VS</div><div class="round" id="round">ROUND 1</div></div>
+      <div class="slot" id="yourslot">YOUR<br>CHAMPION<br>HERE</div>
+    </div>
+    <div id="banner"></div>
+    <div id="deckinfo"></div>
+    <div id="energy"><div>YOUR ENERGY</div><div class="gems" id="gems">◆◆◆◆◆</div></div>
+
+    <div class="rowlabel" id="youlabel">YOUR HAND</div>
+    <div class="hand" id="yourhand"></div>
+
+    <div class="overlay" id="title">
+      <div class="kicker">AN OPEN-HAND DUEL OF FOUR SUITS</div>
+      <h1><span class="fire">EMBER</span>FALL<br><span class="gold">DUEL</span></h1>
+      <div class="tag">You see the Warden's whole hand. He sees yours. Out-think him.</div>
+      <div class="fan" id="titlefan"></div>
+      <div class="suitline"><span style="color:#ff8a70">🔥 Ember</span> burns <span style="color:#7be495">🌿 Thorn</span> ·
+        <span style="color:#7be495">🌿 Thorn</span> drinks <span style="color:#7cc4ff">🌊 Tide</span> ·
+        <span style="color:#7cc4ff">🌊 Tide</span> drowns <span style="color:#ff8a70">🔥 Ember</span> ·
+        <span style="color:#ffd76b">✦ Star</span> trumps all</div>
+      <div class="rules">Play one card each round. Higher <b>power</b> wins the duel — a suit
+        advantage adds <b>+3 power</b>. The loser takes damage equal to the margin.
+        Cards cost <b>◆ energy</b> (you gain +3 every round). Reduce the Warden to
+        <b>0 life</b> before he does the same to you.</div>
+      <div class="diffrow">
+        <button data-diff="squire">🌱 SQUIRE<small>Warden 16 life · careless</small></button>
+        <button data-diff="warden">⚔ WARDEN<small>Warden 20 life · cunning</small></button>
+        <button data-diff="archon">👑 ARCHON<small>Warden 24 life · ruthless</small></button>
+      </div>
+      <div class="hint" style="margin-top:14px">Mouse or keyboard · 1–5 select · Enter play · H help · M mute</div>
+    </div>
+
+    <div class="overlay hidden" id="endscreen">
+      <div class="kicker" id="endkicker">THE DUEL IS DECIDED</div>
+      <h1 id="endtitle">VICTORY</h1>
+      <div class="tag" id="endtag"></div>
+      <div class="stats">
+        <div class="stat"><div class="n" id="st-score">0</div><div class="l">FINAL SCORE</div></div>
+        <div class="stat"><div class="n" id="st-won">0</div><div class="l">DUELS WON</div></div>
+        <div class="stat"><div class="n" id="st-hit">0</div><div class="l">BIGGEST HIT</div></div>
+        <div class="stat"><div class="n" id="st-rounds">0</div><div class="l">ROUNDS</div></div>
+      </div>
+      <button class="bigbtn" id="againbtn">↻ DUEL AGAIN</button>
+      <div class="hint" style="margin-top:12px">Press Enter or R to duel again</div>
+    </div>
+
+    <div id="help" class="hidden">
+      <div class="box">
+        <h2>HOW TO PLAY</h2>
+        <p>⚔ <b>The duel.</b> Each round you play one card from your hand; the Gilded
+        Warden answers with one of his. Both hands are open — read his cards and bait him.</p>
+        <p>🔢 <b>Power &amp; cost.</b> A card's big number is its power. The blue gem is its
+        energy cost. You start with 5 ◆ and gain +3 ◆ each round (max 8).</p>
+        <p>✦ <b>Suit advantage (+3 power).</b> 🔥 Ember burns 🌿 Thorn, 🌿 Thorn drinks
+        🌊 Tide, 🌊 Tide drowns 🔥 Ember, and ✦ Star trumps every other suit.</p>
+        <p>❤ <b>Damage.</b> The higher effective power wins; the loser takes damage equal
+        to the margin (max 7). A tie wounds both duelists for 1.</p>
+        <p>🔥 <b>Kindle.</b> Discard your selected card to gain +3 ◆ when you are saving
+        for a Crown — but the Warden still gets his free strike that round.</p>
+        <p>👑 <b>Winning.</b> Reduce the Warden to 0 life. If the deck runs out, the
+        duelist with more life (then more score) takes the crown.</p>
+        <p style="text-align:center;margin-top:14px"><button id="helpclose">CLOSE (H)</button></p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Emberfall Duel — original open-hand card duel ================= */
+const SUITS = {
+  ember:{glyph:"🔥",label:"EMBER",beats:"thorn",verb:"burns"},
+  thorn:{glyph:"🌿",label:"THORN",beats:"tide",verb:"drinks"},
+  tide:{glyph:"🌊",label:"TIDE",beats:"ember",verb:"drowns"},
+  star:{glyph:"✦",label:"STAR",beats:"all",verb:"trumps"}
+};
+const RANK_NAME={2:"Spark",3:"Page",4:"Squire",5:"Ranger",6:"Lancer",7:"Captain",
+  8:"Marshal",9:"Champion",10:"Warlord",11:"Knight",12:"Oracle",13:"Crown"};
+const RANK_LABEL={11:"J",12:"Q",13:"K"};
+let uid=0;
+function makeCard(suit,value){
+  return {id:++uid,suit,value,
+    label:RANK_LABEL[value]||String(value),
+    name:RANK_NAME[value]+" of "+SUITS[suit].label.charAt(0)+SUITS[suit].label.slice(1).toLowerCase(),
+    cost:value<=4?1:value<=7?2:value<=10?3:4};
+}
+function buildDeck(){
+  const d=[];
+  for(const s of Object.keys(SUITS)) for(let v=2;v<=13;v++) d.push(makeCard(s,v));
+  return d;
+}
+function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function advantage(a,b){ /* +3 if a's suit beats b's suit */
+  if(a.suit===b.suit) return 0;
+  if(a.suit==="star") return 3;
+  if(b.suit==="star") return 0;
+  return SUITS[a.suit].beats===b.suit?3:0;
+}
+function effPower(card,foe){return card.value+advantage(card,foe);}
+
+/* ---------- audio: everything synthesized, no files ---------- */
+let audioCtx=null,muted=false;
+function tone(freq,dur,type,vol,when){
+  if(muted) return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const t=audioCtx.currentTime+(when||0);
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type=type||"sine";o.frequency.setValueAtTime(freq,t);
+    g.gain.setValueAtTime(vol||0.12,t);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(g).connect(audioCtx.destination);o.start(t);o.stop(t+dur+0.02);
+  }catch(e){}
+}
+const sfx={
+  select:()=>tone(660,0.08,"triangle",0.08),
+  play:()=>{tone(220,0.16,"sawtooth",0.07);tone(440,0.2,"triangle",0.1,0.05);},
+  clash:()=>{tone(140,0.3,"square",0.12);tone(90,0.4,"sawtooth",0.1,0.02);},
+  win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,0.32,"triangle",0.13,i*0.11)),
+  lose:()=>[392,330,262,196].forEach((f,i)=>tone(f,0.36,"triangle",0.13,i*0.13)),
+  hurt:()=>tone(180,0.25,"sawtooth",0.1),
+  kindle:()=>{tone(330,0.15,"sine",0.1);tone(495,0.2,"sine",0.1,0.08);}
+};
+
+/* ---------- state ---------- */
+const DIFF={squire:{foeHp:16,label:"SQUIRE"},warden:{foeHp:20,label:"WARDEN"},archon:{foeHp:24,label:"ARCHON"}};
+let S=null;
+function newGame(diffKey,seeded){
+  const rng=seeded?mulberry32(seeded):Math.random;
+  const deck=shuffle(buildDeck(),rng);
+  S={diff:diffKey,deck,yourHand:deck.splice(0,5),foeHand:deck.splice(0,5),
+     yourHp:20,foeHp:DIFF[diffKey].foeHp,yourMax:20,foeMax:DIFF[diffKey].foeHp,
+     energy:5,round:1,score:0,won:0,biggest:0,selected:0,busy:false,over:false,
+     yourPlayed:null,foePlayed:null,log:["The Warden bows. \"Show me your fire.\""]};
+}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);
+  t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+/* ---------- rendering ---------- */
+const $=id=>document.getElementById(id);
+function cardHTML(c,small,keyNum){
+  const beats=c.suit==="star"?"trumps all suits":
+    SUITS[c.suit].verb+" "+SUITS[SUITS[c.suit].beats].label.toLowerCase()+" +3";
+  return `<div class="cost" title="Energy cost">${c.cost}</div>`+
+    (keyNum?`<div class="key">${keyNum}</div>`:"")+
+    `<div class="corner">${c.label}<br><span class="suit">${SUITS[c.suit].glyph}</span></div>`+
+    `<div class="glyph">${SUITS[c.suit].glyph}</div>`+
+    `<div class="name">${c.name}</div>`+
+    `<div class="rule">${beats}</div>`+
+    `<div class="pow">⚔ POWER <b>${c.value}</b></div>`;
+}
+function cardEl(c,opts){
+  opts=opts||{};
+  const el=document.createElement("div");
+  el.className="card "+c.suit+(opts.small?" small":"")+
+    (opts.playable?" playable":"")+(opts.selected?" selected":"")+
+    (opts.unaffordable?" unaffordable":"");
+  el.innerHTML=cardHTML(c,opts.small,opts.keyNum);
+  if(opts.onClick) el.addEventListener("click",opts.onClick);
+  if(opts.onDbl) el.addEventListener("dblclick",opts.onDbl);
+  return el;
+}
+function render(){
+  $("foehp").textContent=Math.max(0,S.foeHp);
+  $("yourhp").textContent=Math.max(0,S.yourHp);
+  $("foebar").style.width=Math.max(0,S.foeHp/S.foeMax*100)+"%";
+  $("yourbar").style.width=Math.max(0,S.yourHp/S.yourMax*100)+"%";
+  $("score").textContent=S.score;
+  $("won").textContent=S.won;
+  $("diff").textContent=DIFF[S.diff].label;
+  $("round").textContent="ROUND "+S.round;
+  $("gems").textContent="◆".repeat(S.energy)+"◇".repeat(Math.max(0,8-S.energy));
+  $("deckinfo").innerHTML="🂠 Deck: <b>"+S.deck.length+"</b> cards<br>✦ Suit advantage: <b>+3 power</b>";
+  const fh=$("foehand");fh.innerHTML="";
+  S.foeHand.forEach(c=>fh.appendChild(cardEl(c,{small:true})));
+  const yh=$("yourhand");yh.innerHTML="";
+  S.yourHand.forEach((c,i)=>{
+    yh.appendChild(cardEl(c,{playable:!S.busy&&!S.over,selected:i===S.selected,
+      unaffordable:c.cost>S.energy,keyNum:i+1,
+      onClick:()=>{if(S.busy||S.over)return;S.selected=i;sfx.select();render();},
+      onDbl:()=>{if(S.busy||S.over)return;S.selected=i;playSelected();}}));
+  });
+  const ys=$("yourslot"),fs=$("foeslot");
+  ys.innerHTML="";fs.innerHTML="";
+  if(S.yourPlayed) ys.appendChild(cardEl(S.yourPlayed,{}));
+  else ys.innerHTML="YOUR<br>CHAMPION<br>HERE";
+  if(S.foePlayed) fs.appendChild(cardEl(S.foePlayed,{}));
+  else fs.innerHTML="WARDEN<br>ANSWERS<br>HERE";
+  $("loglines").innerHTML=S.log.slice(-5).map(l=>"· "+l).join("<br>");
+  const sel=S.yourHand[S.selected];
+  $("playbtn").disabled=S.busy||S.over||!sel||sel.cost>S.energy;
+  $("playbtn").textContent=sel?("⚔ PLAY "+sel.label+" "+SUITS[sel.suit].glyph+" ("+sel.cost+"◆)"):"⚔ PLAY CARD";
+  $("kindlebtn").disabled=S.busy||S.over||!sel;
+}
+function banner(html){$("banner").innerHTML=html;}
+function log(msg){S.log.push(msg);}
+function dmgFloat(overFoe,text){
+  const d=document.createElement("div");d.className="dmg";d.textContent=text;
+  d.style.left=overFoe?"430px":"760px";d.style.top=overFoe?"150px":"430px";
+  $("table").appendChild(d);setTimeout(()=>d.remove(),1300);
+}
+
+/* ---------- AI ---------- */
+function aiChoose(yourCard){
+  const hand=S.foeHand;
+  if(S.diff==="squire"&&Math.random()<0.55)
+    return hand[Math.floor(Math.random()*hand.length)];
+  /* Cunning: cheapest card that still wins; if none wins, dump the weakest.
+     Archon also refuses to waste a Crown on a Spark. */
+  const scored=hand.map(c=>({c,eff:effPower(c,yourCard),mine:effPower(yourCard,c)}));
+  const winners=scored.filter(x=>x.eff>x.mine).sort((a,b)=>a.c.value-b.c.value);
+  if(winners.length){
+    if(S.diff==="archon"&&yourCard.value<=4&&winners[0].c.value>=12){
+      const cheap=scored.slice().sort((a,b)=>a.c.value-b.c.value)[0];
+      return cheap.c;
+    }
+    return winners[0].c;
+  }
+  const ties=scored.filter(x=>x.eff===x.mine).sort((a,b)=>a.c.value-b.c.value);
+  if(ties.length&&S.foeHp>S.yourHp) return ties[0].c;
+  return scored.slice().sort((a,b)=>a.c.value-b.c.value)[0].c;
+}
+
+/* ---------- turn flow ---------- */
+function playSelected(){
+  if(S.busy||S.over) return;
+  const card=S.yourHand[S.selected];
+  if(!card||card.cost>S.energy){banner("⚠ Not enough energy — kindle a card or pick a cheaper champion.");return;}
+  S.busy=true;
+  S.energy-=card.cost;
+  S.yourHand.splice(S.selected,1);
+  S.yourPlayed=card;S.foePlayed=null;
+  sfx.play();
+  banner("You play <b>"+card.name+"</b> — the Warden studies his hand…");
+  render();
+  setTimeout(()=>{
+    const foe=aiChoose(card);
+    S.foeHand.splice(S.foeHand.indexOf(foe),1);
+    S.foePlayed=foe;
+    sfx.play();render();
+    setTimeout(()=>resolveDuel(card,foe),750);
+  },800);
+}
+function kindle(){
+  if(S.busy||S.over) return;
+  const card=S.yourHand[S.selected];
+  if(!card) return;
+  S.busy=true;
+  S.yourHand.splice(S.selected,1);
+  S.energy=Math.min(8,S.energy+3);
+  S.yourPlayed=null;S.foePlayed=null;
+  sfx.kindle();
+  log("You kindle the "+card.name+" for +3 ◆.");
+  banner("🔥 You kindle <b>"+card.name+"</b> (+3 ◆) — the Warden strikes freely!");
+  render();
+  setTimeout(()=>{
+    const foe=S.foeHand.slice().sort((a,b)=>b.value-a.value)[0];
+    if(foe){
+      S.foeHand.splice(S.foeHand.indexOf(foe),1);
+      S.foePlayed=foe;
+      const hit=Math.min(4,Math.max(1,Math.ceil(foe.value/3)));
+      S.yourHp-=hit;dmgFloat(false,"-"+hit);sfx.hurt();
+      log("Free strike: "+foe.name+" hits you for "+hit+".");
+      banner("<span class='lose'>Free strike!</span> "+foe.name+" wounds you for <b>"+hit+"</b>.");
+      render();
+    }
+    setTimeout(nextRound,1100);
+  },800);
+}
+function resolveDuel(you,foe){
+  const ye=effPower(you,foe),fe=effPower(foe,you);
+  const yAdv=advantage(you,foe),fAdv=advantage(foe,you);
+  sfx.clash();
+  $("table").classList.remove("shake");void $("table").offsetWidth;
+  $("table").classList.add("shake");
+  let advNote="";
+  if(yAdv) advNote=" <span class='adv'>("+SUITS[you.suit].glyph+" "+SUITS[you.suit].verb+" "+SUITS[foe.suit].glyph+" +3)</span>";
+  if(fAdv) advNote=" <span class='adv'>("+SUITS[foe.suit].glyph+" "+SUITS[foe.suit].verb+" "+SUITS[you.suit].glyph+" +3)</span>";
+  if(ye>fe){
+    const hit=Math.min(7,ye-fe);
+    S.foeHp-=hit;S.won++;S.score+=ye;S.biggest=Math.max(S.biggest,hit);
+    dmgFloat(true,"-"+hit);
+    banner("<span class='win'>⚔ "+you.name+" ("+ye+") beats "+foe.name+" ("+fe+")"+advNote+"</span> — Warden takes <b>"+hit+"</b> damage!");
+    log("R"+S.round+": "+you.name+" "+ye+" vs "+foe.name+" "+fe+" → Warden -"+hit+".");
+  }else if(fe>ye){
+    const hit=Math.min(7,fe-ye);
+    S.yourHp-=hit;dmgFloat(false,"-"+hit);sfx.hurt();
+    banner("<span class='lose'>⚔ "+foe.name+" ("+fe+") beats "+you.name+" ("+ye+")"+advNote+"</span> — you take <b>"+hit+"</b> damage!");
+    log("R"+S.round+": "+foe.name+" "+fe+" vs "+you.name+" "+ye+" → you -"+hit+".");
+  }else{
+    S.yourHp-=1;S.foeHp-=1;dmgFloat(true,"-1");dmgFloat(false,"-1");
+    banner("⚔ <b>Dead clash "+ye+" vs "+fe+"</b>"+advNote+" — both duelists bleed 1.");
+    log("R"+S.round+": dead clash "+ye+" vs "+fe+" → both -1.");
+  }
+  render();
+  setTimeout(nextRound,1500);
+}
+function nextRound(){
+  if(S.foeHp<=0||S.yourHp<=0) return endGame(S.foeHp<=0&&S.yourHp>0);
+  while(S.yourHand.length<5&&S.deck.length) S.yourHand.push(S.deck.pop());
+  while(S.foeHand.length<5&&S.deck.length) S.foeHand.push(S.deck.pop());
+  if(!S.yourHand.length||!S.foeHand.length){
+    const win=S.yourHp!==S.foeHp?S.yourHp>S.foeHp:S.score>=50;
+    return endGame(win,true);
+  }
+  S.round++;
+  S.energy=Math.min(8,S.energy+3);
+  S.yourPlayed=null;S.foePlayed=null;
+  S.selected=Math.min(S.selected,S.yourHand.length-1);
+  /* auto-select cheapest affordable card if current pick is unaffordable */
+  if(S.yourHand[S.selected]&&S.yourHand[S.selected].cost>S.energy){
+    const i=S.yourHand.findIndex(c=>c.cost<=S.energy);
+    if(i>=0) S.selected=i;
+  }
+  S.busy=false;
+  banner("Round "+S.round+" — read his hand, choose your champion.");
+  render();
+}
+function endGame(won,byDeck){
+  S.over=true;S.busy=false;render();
+  $("endkicker").textContent=byDeck?"THE DECK IS SPENT — LIFE DECIDES":"THE DUEL IS DECIDED";
+  $("endtitle").innerHTML=won?"<span class='gold'>👑 VICTORY</span>":"<span class='fire'>DEFEAT</span>";
+  $("endtag").textContent=won?
+    "The Gilded Warden kneels. The Crown of Embers is yours — "+S.yourHp+" life to spare.":
+    "The Warden keeps his crown… this time. Study his hand and duel again.";
+  $("st-score").textContent=S.score;
+  $("st-won").textContent=S.won;
+  $("st-hit").textContent=S.biggest;
+  $("st-rounds").textContent=S.round;
+  $("endscreen").classList.remove("hidden");
+  if(won)sfx.win();else sfx.lose();
+}
+function startGame(diff){
+  newGame(diff);
+  $("title").classList.add("hidden");
+  $("endscreen").classList.add("hidden");
+  banner("Round 1 — the Warden's hand is open. Bait him, then burn him.");
+  render();
+}
+
+/* ---------- input ---------- */
+document.querySelectorAll("[data-diff]").forEach(b=>
+  b.addEventListener("click",()=>{sfx.select();startGame(b.dataset.diff);}));
+$("playbtn").addEventListener("click",playSelected);
+$("kindlebtn").addEventListener("click",kindle);
+$("againbtn").addEventListener("click",()=>startGame(S.diff));
+$("helpbtn").addEventListener("click",()=>$("help").classList.remove("hidden"));
+$("helpclose").addEventListener("click",()=>$("help").classList.add("hidden"));
+document.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase();
+  if(k==="m"){muted=!muted;banner(muted?"🔇 Sound off":"🔊 Sound on");return;}
+  if(k==="h"){$("help").classList.toggle("hidden");return;}
+  if(!$("title").classList.contains("hidden")){
+    if(k==="enter"||k===" ") startGame("warden");
+    if(k==="1")startGame("squire");if(k==="2")startGame("warden");if(k==="3")startGame("archon");
+    return;
+  }
+  if(S&&S.over){if(k==="enter"||k==="r")startGame(S.diff);return;}
+  if(!S||S.busy) return;
+  if(k>="1"&&k<="5"){const i=+k-1;if(i<S.yourHand.length){S.selected=i;sfx.select();render();}}
+  else if(k==="arrowleft"){S.selected=(S.selected+S.yourHand.length-1)%S.yourHand.length;sfx.select();render();}
+  else if(k==="arrowright"){S.selected=(S.selected+1)%S.yourHand.length;sfx.select();render();}
+  else if(k==="enter"||k===" "){e.preventDefault();playSelected();}
+  else if(k==="p")kindle();
+});
+
+/* ---------- deterministic screenshot scenes (?shot=title|table|win|loss) ---------- */
+function fixedState(){
+  newGame("warden",20261218);
+  S.yourHand=[makeCard("ember",13),makeCard("tide",9),makeCard("star",11),makeCard("thorn",6),makeCard("ember",4)];
+  S.foeHand=[makeCard("thorn",12),makeCard("ember",10),makeCard("tide",7),makeCard("star",5),makeCard("thorn",3)];
+  S.deck=buildDeck().slice(0,28);
+  S.yourHp=14;S.foeHp=11;S.round=6;S.score=87;S.won=4;S.biggest=6;S.energy=6;S.selected=0;
+  S.log=["R4: Crown of Ember 16 vs Oracle of Thorn 12 → Warden -4.",
+         "R5: Warlord of Tide 10 vs Knight of Star 14 → you -4.",
+         "The Warden is guarding his Oracle of Thorn…"];
+}
+const shot=new URLSearchParams(location.search).get("shot");
+if(shot==="title"){
+  fixedState();S.yourHp=20;S.foeHp=20;S.score=0;S.won=0;S.round=1;S.log=[];
+  const fan=$("titlefan");
+  [makeCard("thorn",9),makeCard("tide",12),makeCard("ember",13),makeCard("star",11),makeCard("ember",7)]
+    .forEach(c=>fan.appendChild(cardEl(c,{small:true})));
+  banner("");render();
+}else if(shot==="table"){
+  fixedState();
+  $("title").classList.add("hidden");
+  S.yourPlayed=makeCard("ember",9);S.foePlayed=makeCard("thorn",7);
+  S.yourHand=S.yourHand.slice(0,5);
+  banner("<span class='win'>⚔ Ember Champion 12 beats Thorn Captain 7 <span class='adv'>(🔥 burns 🌿 +3)</span></span> — Warden <b>-5</b>!");
+  render();
+}else if(shot==="win"||shot==="loss"){
+  fixedState();
+  $("title").classList.add("hidden");
+  S.yourPlayed=makeCard("star",13);S.foePlayed=makeCard("ember",10);
+  if(shot==="win"){S.foeHp=0;S.yourHp=9;S.score=164;S.won=8;S.biggest=7;S.round=11;}
+  else{S.yourHp=0;S.foeHp=6;S.score=71;S.won=4;S.biggest=5;S.round=12;}
+  render();endGame(shot==="win");
+}else{
+  fixedState();S.yourHp=20;S.foeHp=20;S.score=0;S.won=0;S.round=1;S.log=[];
+  const fan=$("titlefan");
+  [makeCard("thorn",9),makeCard("tide",12),makeCard("ember",13),makeCard("star",11),makeCard("ember",7)]
+    .forEach(c=>fan.appendChild(cardEl(c,{small:true})));
+  render();
+}
+</script>
+</body>
+</html>
